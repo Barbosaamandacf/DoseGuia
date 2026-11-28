@@ -1,5 +1,7 @@
 # DoseGuia
 
+[![CI](https://github.com/Barbosaamandacf/DoseGuia/actions/workflows/ci.yml/badge.svg)](https://github.com/Barbosaamandacf/DoseGuia/actions/workflows/ci.yml)
+
 Sistema de controle e acompanhamento de medicamentos para pacientes e cuidadores. Organiza
 horários, doses e duração dos tratamentos, avisa no Telegram na hora de cada dose e mostra o
 quanto do tratamento está sendo cumprido.
@@ -157,3 +159,7 @@ O CI (GitHub Actions) roda tudo isso e ainda constrói a imagem Docker.
 O DoseGuia é uma ferramenta de organização. Não substitui a orientação de médicos e
 farmacêuticos. Qualquer mudança de medicamento, dose ou horário deve ser feita com o
 profissional de saúde.
+
+## Licença
+
+[MIT](LICENSE).
