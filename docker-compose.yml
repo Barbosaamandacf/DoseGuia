@@ -1,0 +1,52 @@
+# Ambiente local. Credenciais abaixo são de desenvolvimento e descartáveis.
+#
+#   docker compose up -d banco                 só o PostgreSQL (para rodar API e front fora do Docker)
+#   docker compose --profile app up --build    banco + API (com o site) + worker de alertas
+
+services:
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: doseguia
+      POSTGRES_PASSWORD: doseguia_dev
+      POSTGRES_DB: doseguia
+    ports:
+      # Só na interface local: o banco não fica acessível pela rede.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U doseguia -d doseguia"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      DOSEGUIA_DATABASE_URL: postgresql+psycopg://doseguia:doseguia_dev@banco:5432/doseguia
+    # Aplica as migrações, garante os dados de demonstração e sobe a API.
+    command: ["sh", "-c", "alembic upgrade head && python -m doseguia.seed && uvicorn doseguia.main:app --host 0.0.0.0 --port 8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  worker:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      DOSEGUIA_DATABASE_URL: postgresql+psycopg://doseguia:doseguia_dev@banco:5432/doseguia
+    command: ["python", "-m", "doseguia.worker"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  dados_postgres:
