@@ -5,17 +5,20 @@ Uso: python -m doseguia.seed   (lê DOSEGUIA_SEED_EMAIL e DOSEGUIA_SEED_SENHA)
 
 from __future__ import annotations
 
+import random
 import secrets
 import sys
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
 
 from doseguia.config import obter_configuracao
 from doseguia.db import nova_sessao
-from doseguia.modelos import Horario, Medicamento, Paciente, Usuario
+from doseguia.dominio.agenda import janela_do_dia
+from doseguia.modelos import Administracao, Horario, Medicamento, Paciente, Usuario
 from doseguia.seguranca import gerar_hash
+from doseguia.servicos.doses import materializar
 
 TODOS_OS_DIAS = [0, 1, 2, 3, 4, 5, 6]
 
@@ -134,7 +137,36 @@ def popular() -> None:
         ]
         s.add_all([maria, jose])
         s.commit()
-        print(f"Seed: conta {email} criada com 2 pacientes fictícios.")
+        criadas = _historico_ficticio(s, cuidadora.id)
+        print(
+            f"Seed: conta {email} criada com 2 pacientes fictícios e {criadas} doses de histórico."
+        )
+
+
+def _historico_ficticio(s, cuidador_id: int, dias: int = 14) -> int:
+    """Gera as doses dos últimos dias e marca a maioria como tomada, para o painel ter o que
+    mostrar. Semente fixa: a demonstração sai igual toda vez."""
+    cfg = obter_configuracao()
+    agora = datetime.now(UTC)
+    inicio, _ = janela_do_dia(agora.astimezone(cfg.zona).date() - timedelta(days=dias), cfg.zona)
+    limite = agora - timedelta(minutes=cfg.tolerancia_minutos)
+    materializar(s, inicio, limite, cfg.zona, cuidador_id)
+    sorteio = random.Random(42)  # noqa: S311  (não é uso criptográfico)
+    doses = s.scalars(
+        select(Administracao).where(Administracao.previsto_em < limite).order_by(Administracao.id)
+    ).all()
+    for adm in doses:
+        r = sorteio.random()
+        if r < 0.82:
+            adm.status, adm.origem = "tomado", sorteio.choice(["bot", "bot", "web"])
+            adm.registrado_em = adm.previsto_em + timedelta(minutes=sorteio.randint(0, 25))
+        elif r < 0.9:
+            adm.status, adm.origem, adm.registrado_em = "pulado", "web", adm.previsto_em
+        else:
+            adm.status = "atrasado"
+        adm.alertado_em = adm.previsto_em
+    s.commit()
+    return len(doses)
 
 
 if __name__ == "__main__":

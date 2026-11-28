@@ -25,6 +25,7 @@ services:
   api:
     profiles: ["app"]
     build: .
+    image: doseguia-app
     env_file: .env
     environment:
       DOSEGUIA_DATABASE_URL: postgresql+psycopg://doseguia:doseguia_dev@banco:5432/doseguia
@@ -38,7 +39,8 @@ services:
 
   worker:
     profiles: ["app"]
-    build: .
+    # Mesma imagem da API, outro processo.
+    image: doseguia-app
     env_file: .env
     environment:
       DOSEGUIA_DATABASE_URL: postgresql+psycopg://doseguia:doseguia_dev@banco:5432/doseguia
